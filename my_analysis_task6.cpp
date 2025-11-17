@@ -1,7 +1,16 @@
 //==================================================================
-/// 任务 VI 性能分析代码
-/// 比较 LU 求解器和 Jacobi 求解器的性能
-/// 测试不同矩阵大小 n 和不同 α 值
+// Task VI: Performance comparison of LU vs Jacobi solvers
+//
+// Test matrix: Tridiagonal with parameter alpha
+// Varying parameters:
+//   - Matrix size n: 10, 20, 50, 100, 200, 500
+//   - Alpha values: 4.0, 3.0, 2.1, 2.05
+//
+// Complexity analysis:
+//   - LU solver: O(n³)
+//   - Jacobi solver: O(n² × N_iter)
+//
+// Output: performance_results.txt with timing and iteration data
 //==================================================================
 
 #include "project1_iterative.h"
@@ -13,20 +22,24 @@
 
 using namespace BasicDenseLinearAlgebra;
 
-// 性能测试结果结构
+// Data structure to store performance metrics
 struct PerformanceResult
 {
-  unsigned n;              // 矩阵大小
-  double alpha;            // α 参数
-  double lu_time;          // LU 求解时间(毫秒)
-  double jacobi_time;      // Jacobi 求解时间(毫秒)
-  unsigned jacobi_iters;   // Jacobi 迭代次数
-  bool jacobi_converged;   // Jacobi 是否收敛
-  double lu_error;         // LU 求解误差
-  double jacobi_error;     // Jacobi 求解误差
+  unsigned n;
+  double alpha;
+  double lu_time;
+  double jacobi_time;
+  unsigned jacobi_iters;
+  bool jacobi_converged;
+  double lu_error;
+  double jacobi_error;
 };
 
-// 构造三对角测试矩阵和右端向量
+// ============================================================
+// Build tridiagonal test system with parameter alpha
+// Matrix: diagonal = alpha, off-diagonal = -1
+// RHS: b = [α-1, α-2, ..., α-2, α-1] (exact solution x = [1,1,...,1])
+// ============================================================
 void build_tridiagonal_system(double alpha, unsigned n,
                                SquareDoubleMatrix& A, DoubleVector& b)
 {
@@ -57,7 +70,10 @@ void build_tridiagonal_system(double alpha, unsigned n,
   b[n - 1] = alpha - 1.0;
 }
 
-// 性能测试函数
+// ============================================================
+// Performance test function
+// Runs both LU and Jacobi solvers, measures timing and accuracy
+// ============================================================
 PerformanceResult test_performance(double alpha, unsigned n)
 {
   PerformanceResult result;
@@ -70,12 +86,13 @@ PerformanceResult test_performance(double alpha, unsigned n)
   result.lu_error = 0.0;
   result.jacobi_error = 0.0;
 
-  // 构造线性系统
   SquareDoubleMatrix A(n);
   DoubleVector b(n);
   build_tridiagonal_system(alpha, n, A, b);
 
-  // ===== 测试 LU 求解器 =====
+  // ============================================================
+  // Test LU solver with timing
+  // ============================================================
   try
   {
     LinearSolver* lu_solver = new LUSolver;
@@ -92,15 +109,16 @@ PerformanceResult test_performance(double alpha, unsigned n)
   }
   catch (const std::exception& e)
   {
-    std::cout << "LU 求解器错误 (n=" << n << ", α=" << alpha << "): "
-              << e.what() << "\n";
+    std::cout << "LU error (n=" << n << ", alpha=" << alpha << "): " << e.what() << "\n";
     result.lu_time = -1.0;
   }
 
-  // ===== 测试 Jacobi 求解器 =====
+  // ============================================================
+  // Test Jacobi solver with iteration counter
+  // Custom derived class to track number of iterations
+  // ============================================================
   try
   {
-    // 自定义 Jacobi 求解器,记录迭代次数
     class JacobiSolverWithCounter : public JacobiSolver
     {
     public:
@@ -185,7 +203,7 @@ PerformanceResult test_performance(double alpha, unsigned n)
     };
 
     JacobiSolverWithCounter* jacobi_solver = new JacobiSolverWithCounter;
-    jacobi_solver->max_iter() = 10000;  // 增加最大迭代次数
+    jacobi_solver->max_iter() = 10000;
 
     auto start = std::chrono::high_resolution_clock::now();
     DoubleVector x_jacobi = jacobi_solver->solve(A, b);
@@ -206,8 +224,7 @@ PerformanceResult test_performance(double alpha, unsigned n)
   }
   catch (const std::exception& e)
   {
-    std::cout << "Jacobi 求解器错误 (n=" << n << ", α=" << alpha << "): "
-              << e.what() << "\n";
+    std::cout << "Jacobi error (n=" << n << ", alpha=" << alpha << "): " << e.what() << "\n";
     result.jacobi_time = -1.0;
   }
 
@@ -218,23 +235,17 @@ PerformanceResult test_performance(double alpha, unsigned n)
 int main()
 {
   std::cout << "========================================\n";
-  std::cout << "任务 VI: 性能分析\n";
+  std::cout << "Task VI: Performance Analysis\n";
   std::cout << "========================================\n";
 
-  // 测试不同的 α 值
   std::vector<double> alpha_values = {4.0, 3.0, 2.1, 2.05};
-
-  // 测试不同的矩阵大小
   std::vector<unsigned> n_values = {10, 20, 50, 100, 200, 500};
-
-  // 存储所有结果
   std::vector<PerformanceResult> all_results;
 
-  // 运行性能测试
   for (double alpha : alpha_values)
   {
     std::cout << "\n========================================\n";
-    std::cout << "测试 α = " << alpha << "\n";
+    std::cout << "Testing alpha = " << alpha << "\n";
     std::cout << "========================================\n";
 
     for (unsigned n : n_values)
@@ -251,19 +262,19 @@ int main()
       if (result.jacobi_converged)
       {
         std::cout << "Jacobi: " << std::setw(8) << result.jacobi_time << " ms ("
-                  << result.jacobi_iters << " 次迭代)";
+                  << result.jacobi_iters << " iters)";
       }
       else
       {
-        std::cout << "Jacobi: 未收敛";
+        std::cout << "Jacobi: Did not converge";
       }
       std::cout << "\n";
     }
   }
 
-  // 输出结果到文件
+  // Save results to file
   std::ofstream outfile("performance_results.txt");
-  outfile << "# 性能分析结果\n";
+  outfile << "# Performance Analysis Results\n";
   outfile << "# n\talpha\tLU_time(ms)\tJacobi_time(ms)\tJacobi_iters\tJacobi_converged\tLU_error\tJacobi_error\n";
 
   for (const auto& result : all_results)
@@ -279,20 +290,20 @@ int main()
   }
   outfile.close();
 
-  std::cout << "\n结果已保存到 performance_results.txt\n";
+  std::cout << "\nResults saved to performance_results.txt\n";
 
-  // 分析和总结
   std::cout << "\n========================================\n";
-  std::cout << "性能分析总结\n";
+  std::cout << "Performance Summary\n";
   std::cout << "========================================\n";
-  std::cout << "\n理论复杂度:\n";
-  std::cout << "  LU 求解器: O(n³)\n";
-  std::cout << "  Jacobi 求解器: O(n² × N_iter)\n";
-  std::cout << "\n观察:\n";
-  std::cout << "1. LU 求解器的时间随 n³ 增长\n";
-  std::cout << "2. Jacobi 求解器的时间取决于迭代次数\n";
-  std::cout << "3. α 越接近 2,Jacobi 收敛越慢(或不收敛)\n";
-  std::cout << "4. 对于小规模问题,LU 可能更快;对于大规模且收敛快的问题,Jacobi 可能更优\n";
+  std::cout << "\nTheoretical complexity:\n";
+  std::cout << "  LU solver: O(n^3)\n";
+  std::cout << "  Jacobi solver: O(n^2 * N_iter)\n";
+  std::cout << "\nObservations:\n";
+  std::cout << "1. LU time scales as n^3\n";
+  std::cout << "2. Jacobi time depends on iteration count\n";
+  std::cout << "3. As alpha approaches 2, Jacobi converges slower\n";
+  std::cout << "4. For small problems, LU may be faster\n";
+  std::cout << "5. For large problems with fast convergence, Jacobi wins\n";
   std::cout << "========================================\n";
 
   return 0;

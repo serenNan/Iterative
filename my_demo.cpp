@@ -1,6 +1,7 @@
 //==================================================================
-/// 演示驱动代码
-/// 展示如何使用 LinearSolver 框架
+// Demonstration of LinearSolver framework usage
+// Compares LUSolver (direct) and JacobiSolver (iterative) methods
+// on a 10×10 tridiagonal diagonally dominant system
 //==================================================================
 
 #include "project1_iterative.h"
@@ -12,16 +13,20 @@ using namespace BasicDenseLinearAlgebra;
 int main()
 {
   std::cout << "========================================\n";
-  std::cout << "线性求解器框架演示\n";
+  std::cout << "Linear Solver Framework Demo\n";
   std::cout << "========================================\n\n";
 
-  // 创建矩阵和右端向量
-  std::cout << "创建线性系统...\n";
+  // ============================================================
+  // Build test system: 10×10 tridiagonal matrix
+  // A has diagonal elements = 4, off-diagonal = -1
+  // RHS b = [1, 1, ..., 1]
+  // ============================================================
+  std::cout << "Creating linear system...\n";
   unsigned n = 10;
   SquareDoubleMatrix A(n);
   DoubleVector b(n);
 
-  // 初始化为三对角矩阵(对角占优)
+  // Build tridiagonal matrix (diagonal = 4, off-diagonal = -1)
   for (unsigned i = 0; i < n; i++)
   {
     for (unsigned j = 0; j < n; j++)
@@ -42,63 +47,67 @@ int main()
     b[i] = 1.0;
   }
 
-  std::cout << "矩阵大小: " << n << " x " << n << "\n";
-  std::cout << "矩阵类型: 三对角,对角占优\n\n";
+  std::cout << "Matrix size: " << n << " x " << n << "\n";
+  std::cout << "Matrix type: Tridiagonal, diagonally dominant\n\n";
 
-  // ===== 使用 LU 求解器 =====
+  // ============================================================
+  // Test 1: LU Solver (direct method)
+  // ============================================================
   std::cout << "========================================\n";
-  std::cout << "1. 使用 LU 求解器\n";
+  std::cout << "1. LU Solver\n";
   std::cout << "========================================\n";
 
   LinearSolver* solver_pt = new LUSolver;
   DoubleVector x = solver_pt->solve(A, b);
 
-  std::cout << "解向量(前5个元素):\n";
+  std::cout << "Solution vector (first 5 elements):\n";
   for (unsigned i = 0; i < 5; i++)
   {
     std::cout << "  x[" << i << "] = " << std::setprecision(6) << x[i] << "\n";
   }
 
   double error = max_error(A, b, x);
-  std::cout << "最大残差: " << std::scientific << error << "\n\n";
+  std::cout << "Max residual: " << std::scientific << error << "\n\n";
 
   delete solver_pt;
 
-  // ===== 使用 Jacobi 求解器 =====
+  // ============================================================
+  // Test 2: Jacobi Solver (iterative method)
+  // Demonstrate parameter adjustment via access functions
+  // ============================================================
   std::cout << "========================================\n";
-  std::cout << "2. 使用 Jacobi 求解器\n";
+  std::cout << "2. Jacobi Solver\n";
   std::cout << "========================================\n";
 
   IterativeLinearSolver* iter_solver_pt = new JacobiSolver;
   solver_pt = iter_solver_pt;
 
-  // 调整容差和最大迭代次数
+  // Adjust convergence parameters
   iter_solver_pt->tol() = 1.0e-8;
   iter_solver_pt->max_iter() = 200;
 
-  std::cout << "容差: " << std::scientific << iter_solver_pt->tol() << "\n";
-  std::cout << "最大迭代次数: " << iter_solver_pt->max_iter() << "\n\n";
+  std::cout << "Tolerance: " << std::scientific << iter_solver_pt->tol() << "\n";
+  std::cout << "Max iterations: " << iter_solver_pt->max_iter() << "\n\n";
 
   x = solver_pt->solve(A, b);
 
-  std::cout << "解向量(前5个元素):\n";
+  std::cout << "Solution vector (first 5 elements):\n";
   for (unsigned i = 0; i < 5; i++)
   {
     std::cout << "  x[" << i << "] = " << std::setprecision(6) << x[i] << "\n";
   }
 
   error = max_error(A, b, x);
-  std::cout << "最大残差: " << std::scientific << error << "\n\n";
+  std::cout << "Max residual: " << std::scientific << error << "\n\n";
 
   delete solver_pt;
 
-  // ===== 比较两种求解器 =====
   std::cout << "========================================\n";
-  std::cout << "总结\n";
+  std::cout << "Summary\n";
   std::cout << "========================================\n";
-  std::cout << "两种求解器都成功求解了线性系统!\n";
-  std::cout << "- LU 求解器: 直接法,一次计算,精度高\n";
-  std::cout << "- Jacobi 求解器: 迭代法,收敛速度取决于矩阵性质\n";
+  std::cout << "Both solvers successfully solved the system!\n";
+  std::cout << "- LU: Direct method, one-shot, high accuracy\n";
+  std::cout << "- Jacobi: Iterative, convergence depends on matrix\n";
   std::cout << "========================================\n";
 
   return 0;

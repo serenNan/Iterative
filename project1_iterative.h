@@ -1,85 +1,69 @@
 #ifndef PROJECT1_ITERATIVE_H
 #define PROJECT1_ITERATIVE_H
 
-// 包含提供的密集线性代数头文件
 #include "dense_linear_algebra.h"
 #include <cmath>
 #include <stdexcept>
 #include <string>
 
-// 使用 BasicDenseLinearAlgebra 命名空间中的类
 using namespace BasicDenseLinearAlgebra;
 
 
 //===================================================
-/// 抽象基类:线性求解器
-/// 定义所有线性求解器的通用接口
+// LinearSolver: Abstract base class for all linear solvers
+// Defines common interface via pure virtual solve() method
 //===================================================
 class LinearSolver
 {
 public:
-  /// 虚析构函数
   virtual ~LinearSolver() {}
 
-  /// 纯虚函数:求解线性系统 Ax = b
-  /// @param A 系数矩阵(方阵)
-  /// @param b 右端向量
-  /// @return 解向量 x
+  // Solve the linear system Ax = b
+  // Returns solution vector x
   virtual DoubleVector solve(const SquareDoubleMatrix& A,
                             const DoubleVector& b) = 0;
 };
 
 
 //===================================================
-/// LU分解求解器
-/// 使用LU分解和部分主元法求解非奇异线性系统
-/// 要求:矩阵 A 必须非奇异
+// LUSolver: Direct solver using LU decomposition with partial pivoting
+// Requirements: Matrix A must be non-singular
+// Throws: LinearSolverError if matrix is singular (zero pivot encountered)
 //===================================================
 class LUSolver : public LinearSolver
 {
 public:
-  /// 构造函数
   LUSolver() {}
-
-  /// 析构函数
   ~LUSolver() {}
 
-  /// 求解线性系统 Ax = b
-  /// @param A 系数矩阵(必须非奇异)
-  /// @param b 右端向量
-  /// @return 解向量 x
-  /// @throws LinearSolverError 如果矩阵奇异(遇到零主元)
+  // Solve Ax = b using LU decomposition
   DoubleVector solve(const SquareDoubleMatrix& A,
                     const DoubleVector& b);
 
 private:
-  /// 对矩阵进行LU分解(带部分主元)
+  // Perform LU factorization with partial pivoting
   void factorise(const SquareDoubleMatrix& matrix);
 
-  /// 使用LU分解进行回代求解
+  // Solve LU x = b via forward and back substitution
   DoubleVector backsub(const DoubleVector& rhs);
 
-  /// 存储主元置换的索引
-  std::vector<unsigned> Index;
-
-  /// 存储LU分解因子(平坦打包成 nxn 向量)
-  std::vector<double> LU_factors;
+  std::vector<unsigned> Index;      // Row permutation indices from pivoting
+  std::vector<double> LU_factors;   // Combined L and U factors (flat storage)
 };
 
 
 //===================================================
-/// 迭代求解器超出迭代次数错误
-/// 当迭代求解器在最大迭代次数内未收敛时抛出
+// IterativeSolverOutOfIterationsError
+// Exception thrown when iterative solver fails to converge
+// within specified maximum number of iterations
 //===================================================
 class IterativeSolverOutOfIterationsError : public LinearSolverError
 {
 public:
-  /// 使用默认消息构造
   IterativeSolverOutOfIterationsError() :
     LinearSolverError("Iterative solver failed to converge within maximum iterations!")
     {}
 
-  /// 使用自定义消息构造
   IterativeSolverOutOfIterationsError(std::string msg) :
     LinearSolverError(msg.c_str())
     {}
@@ -87,98 +71,71 @@ public:
 
 
 //===================================================
-/// 抽象中间类:迭代线性求解器
-/// 为迭代方法添加收敛容差和最大迭代次数
+// IterativeLinearSolver: Base class for iterative methods
+// Adds convergence tolerance and maximum iteration parameters
+// Default values: tol = 1e-10, max_iter = 100
 //===================================================
 class IterativeLinearSolver : public LinearSolver
 {
 public:
-  /// 构造函数:设置默认值
   IterativeLinearSolver() : Tol(1.0e-10), Max_iter(100) {}
-
-  /// 虚析构函数
   virtual ~IterativeLinearSolver() {}
 
-  /// 访问收敛容差(可读写)
-  double& tol()
-  {
-    return Tol;
-  }
+  // Access functions for parameters
+  double& tol() { return Tol; }
+  unsigned& max_iter() { return Max_iter; }
 
-  /// 访问最大迭代次数(可读写)
-  unsigned& max_iter()
-  {
-    return Max_iter;
-  }
-
-  /// 纯虚函数:求解线性系统(由派生类实现)
+  // Pure virtual solve method (implemented by derived classes)
   virtual DoubleVector solve(const SquareDoubleMatrix& A,
                             const DoubleVector& b) = 0;
 
 protected:
-  /// 收敛容差
-  double Tol;
-
-  /// 最大迭代次数
-  unsigned Max_iter;
+  double Tol;         // Convergence tolerance
+  unsigned Max_iter;  // Maximum number of iterations
 };
 
 
 //===================================================
-/// Jacobi 迭代求解器
-/// 使用 Jacobi 迭代法求解线性系统
-/// 要求:矩阵 A 最好是严格对角占优
-/// (|a_ii| > Σ_{j≠i} |a_ij| 对所有 i)
+// JacobiSolver: Iterative solver using Jacobi iteration
+// Algorithm: x^{n+1} = D^{-1}(b - (L+U)x^n)
+// Requirements: Diagonal elements must be non-zero
+// Works best for strictly diagonally dominant matrices
+// Convergence criterion: max_i |x^{n+1}_i - x^n_i| < tol
 //===================================================
 class JacobiSolver : public IterativeLinearSolver
 {
 public:
-  /// 构造函数
   JacobiSolver() {}
-
-  /// 析构函数
   ~JacobiSolver() {}
 
-  /// 使用 Jacobi 迭代求解线性系统 Ax = b
-  /// @param A 系数矩阵(对角元素不能为零)
-  /// @param b 右端向量
-  /// @return 近似解向量 x
-  /// @throws LinearSolverError 如果对角元素为零
-  /// @throws IterativeSolverOutOfIterationsError 如果未在最大迭代次数内收敛
+  // Solve Ax = b using Jacobi iteration
   DoubleVector solve(const SquareDoubleMatrix& A,
                     const DoubleVector& b);
 };
 
 
 //========================================================
-// LUSolver 成员函数实现
+// LUSolver implementation
 //========================================================
 
-/// LU分解求解
 DoubleVector LUSolver::solve(const SquareDoubleMatrix& A,
                               const DoubleVector& b)
 {
-  // 执行LU分解
-  factorise(A);
-
-  // 通过回代得到解
-  DoubleVector result = backsub(b);
-
+  factorise(A);                    // Compute LU factors with pivoting
+  DoubleVector result = backsub(b); // Solve via substitution
   return result;
 }
 
 
-/// LU分解(带部分主元)
 void LUSolver::factorise(const SquareDoubleMatrix& matrix)
 {
-  // 获取未知数个数
   const unsigned n = matrix.n();
 
-  // 为LU因子和置换索引分配存储空间,初始化为零
+  // Allocate storage for LU factors and permutation indices
   LU_factors.resize(n*n, 0.0);
   Index.resize(n, 0);
 
-  // 复制矩阵值
+  // Copy matrix entries into flat storage
   unsigned count = 0;
   for (unsigned i = 0; i < n; i++)
   {
@@ -189,13 +146,12 @@ void LUSolver::factorise(const SquareDoubleMatrix& matrix)
     }
   }
 
-  // 对每一列进行循环
+  // LU decomposition with partial pivoting
   for (unsigned j = 0; j < n; j++)
   {
-    // 初始化 imax,当前列中最大元素所在的行
     unsigned imax = 0;
 
-    // 处理对角线以上的行
+    // Update elements above diagonal (U part)
     for (unsigned i = 0; i < j; i++)
     {
       double sum = LU_factors[n * i + j];
@@ -206,10 +162,10 @@ void LUSolver::factorise(const SquareDoubleMatrix& matrix)
       LU_factors[n * i + j] = sum;
     }
 
-    // 初始化最大主元元素的搜索
     double largest_entry = 0.0;
 
-    // 处理对角线以下的行 -- 需要进行主元选择!
+    // Update elements on and below diagonal (L part)
+    // Search for pivot element
     for (unsigned i = j; i < n; i++)
     {
       double sum = LU_factors[n * i + j];
@@ -219,7 +175,7 @@ void LUSolver::factorise(const SquareDoubleMatrix& matrix)
       }
       LU_factors[n * i + j] = sum;
 
-      // 在对角线以下的行中找到新的最大元素?
+      // Track largest element for pivoting
       double tmp = std::fabs(sum);
       if (tmp >= largest_entry)
       {
@@ -228,7 +184,7 @@ void LUSolver::factorise(const SquareDoubleMatrix& matrix)
       }
     }
 
-    // 测试是否需要交换行;如果需要,执行交换!
+    // Perform row interchange if needed
     if (j != imax)
     {
       for (unsigned k = 0; k < n; k++)
@@ -239,48 +195,51 @@ void LUSolver::factorise(const SquareDoubleMatrix& matrix)
       }
     }
 
-    // 记录索引(反映主元置换的原始线性系统的行重新编号)
+    // Store permutation
     Index[j] = imax;
 
-    // 除以主元元素
+    // Scale elements below diagonal by pivot
     if (j != n - 1)
     {
       double pivot = LU_factors[n * j + j];
+
+      // Check for singular matrix (zero pivot)
       if (pivot == 0.0)
       {
         std::string error_message =
           "Singular matrix: zero pivot in row " + std::to_string(j);
         throw LinearSolverError(error_message.c_str());
       }
+
       double tmp = 1.0 / pivot;
       for (unsigned i = j + 1; i < n; i++)
       {
         LU_factors[n * i + j] *= tmp;
       }
     }
-
-  } // 列循环结束
+  }
 }
 
 
-/// LU求解器的回代
 DoubleVector LUSolver::backsub(const DoubleVector& rhs)
 {
-  // 首先将rhs向量复制到结果向量中
   const unsigned n = rhs.n();
   DoubleVector result(n);
+
+  // Copy RHS into result vector
   for (unsigned i = 0; i < n; ++i)
   {
     result[i] = rhs[i];
   }
 
-  // 前向替代循环
+  // Forward substitution: Solve L y = b (with permutation)
   unsigned k = 0;
   for (unsigned i = 0; i < n; i++)
   {
     unsigned ip = Index[i];
     double sum = result[ip];
     result[ip] = result[i];
+
     if (k != 0)
     {
       for (unsigned j = k - 1; j < i; j++)
@@ -295,8 +254,7 @@ DoubleVector LUSolver::backsub(const DoubleVector& rhs)
     result[i] = sum;
   }
 
-  // 回代
-  // 注意:必须使用int以避免循环溢出!
+  // Back substitution: Solve U x = y
   for (int i = n - 1; i >= 0; i--)
   {
     double sum = result[i];
@@ -312,23 +270,21 @@ DoubleVector LUSolver::backsub(const DoubleVector& rhs)
 
 
 //========================================================
-// JacobiSolver 成员函数实现
+// JacobiSolver implementation
 //========================================================
 
-/// Jacobi迭代求解
 DoubleVector JacobiSolver::solve(const SquareDoubleMatrix& A,
                                   const DoubleVector& b)
 {
-  // 获取系统大小
   const unsigned n = A.n();
 
-  // 检查维度匹配
+  // Check dimension compatibility
   if (b.n() != n)
   {
     throw LinearSolverError("Matrix and vector dimensions do not match!");
   }
 
-  // 检查对角元素是否为零
+  // Check for zero diagonal elements (required for Jacobi)
   for (unsigned i = 0; i < n; i++)
   {
     if (A(i, i) == 0.0)
@@ -340,18 +296,18 @@ DoubleVector JacobiSolver::solve(const SquareDoubleMatrix& A,
     }
   }
 
-  // 初始化解向量为零向量
-  DoubleVector x_old(n);
-  DoubleVector x_new(n);
+  // Initialize iteration vectors
+  DoubleVector x_old(n);  // x^n (initialized to zero)
+  DoubleVector x_new(n);  // x^{n+1}
 
-  // Jacobi 迭代
   unsigned iter = 0;
   bool converged = false;
-  double max_diff = 0.0;  // 在循环外声明以便在异常消息中使用
+  double max_diff = 0.0;
 
+  // Jacobi iteration loop
   while (iter < Max_iter && !converged)
   {
-    // 计算新的迭代值: x^{n+1}_i = (b_i - Σ_{j≠i} a_ij * x^n_j) / a_ii
+    // Compute x^{n+1}_i = (b_i - Σ_{j≠i} a_ij x^n_j) / a_ii
     for (unsigned i = 0; i < n; i++)
     {
       double sum = b[i];
@@ -365,7 +321,7 @@ DoubleVector JacobiSolver::solve(const SquareDoubleMatrix& A,
       x_new[i] = sum / A(i, i);
     }
 
-    // 检查收敛性: max_i |x^{n+1}_i - x^n_i| < tol
+    // Check convergence: max_i |x^{n+1}_i - x^n_i| < tol
     max_diff = 0.0;
     for (unsigned i = 0; i < n; i++)
     {
@@ -376,13 +332,12 @@ DoubleVector JacobiSolver::solve(const SquareDoubleMatrix& A,
       }
     }
 
-    // 判断是否收敛
     if (max_diff < Tol)
     {
       converged = true;
     }
 
-    // 更新旧解为新解
+    // Update x^n = x^{n+1} for next iteration
     for (unsigned i = 0; i < n; i++)
     {
       x_old[i] = x_new[i];
@@ -391,7 +346,7 @@ DoubleVector JacobiSolver::solve(const SquareDoubleMatrix& A,
     iter++;
   }
 
-  // 如果未收敛,抛出异常
+  // Throw exception if not converged within max_iter
   if (!converged)
   {
     std::string error_message =
