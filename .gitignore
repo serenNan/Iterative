@@ -1,0 +1,12 @@
+.vscode
+.history
+screenshots/
+build/
+.cache/
+*.o
+*.out
+my_test_basic
+my_demo
+my_analysis_task5
+my_analysis_task6
+performance_results.txt
